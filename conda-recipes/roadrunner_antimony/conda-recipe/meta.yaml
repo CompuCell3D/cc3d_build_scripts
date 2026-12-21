@@ -1,10 +1,8 @@
 # when building as standalone package uncomment line below and set version and build_number to proper values
-{% set version = "0.3.1" %}
-{% set maboss_version = "0.3.0" %}
-{% set build_number = "2" %}
-{% set python_version = "3.12" %}
+{% set version = "0.3.2" %}
+{% set build_number = "0" %}
 #{% set numpy_version = "1.24" %} # 1.21 for 3.7 1.24 for other pythn versions
-{% set numpy_version = "2.2.6" %} # 1.21 for 3.7 1.24 for other pythn versions
+{% set numpy_version = "2.5" %}
 
 package:
   name: cc3d-network-solvers
@@ -26,13 +24,12 @@ build:
 
 requirements:
   build:
-    - python={{ python_version }}
+    - python
     - setuptools
     - numpy={{ numpy_version }}
 
   run:
-    - python={{ python_version }}
-    - cc3dext_maboss={{ maboss_version }}
+    - python
     - numpy={{ numpy_version }}
 
   test:
