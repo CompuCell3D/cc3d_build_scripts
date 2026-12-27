@@ -1,29 +1,61 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-export py_version="3.12"
+# conda-build provides PY_VER (for example, 3.12). The fallback is useful
+# when this script is inspected or run manually while preparing the RR env.
+py_version="${PY_VER:-${CONDA_PYTHON_VERSION:-3.12}}"
 
-# we are using env vars defined here:
+if [[ -z "${SP_DIR:-}" ]]; then
+    echo "ERROR: SP_DIR is not defined by conda-build." >&2
+    exit 1
+fi
 
-# https://docs.conda.io/projects/conda-build/en/latest/user-guide/environment-variables.html
-# $SP_DIR points to target site_packages location
+case "$(uname -s)" in
+    Linux*)  platform="linux" ;;
+    Darwin*) platform="macos" ;;
+    *)
+        echo "ERROR: build.sh supports Linux and macOS only (detected $(uname -s))." >&2
+        exit 1
+        ;;
+esac
 
-## Declare a string array with type
-## OSX x86 - uncomment below
-#declare -a StringArray=("/Users/m/miniconda3/envs/rr_python${py_version}/lib/python${py_version}/site-packages/antimony" "/Users/m/miniconda3/envs/rr_python${py_version}/lib/python${py_version}/site-packages/roadrunner")
-##config_yaml=conda_build_config_x86.yaml
+# Prefer an explicit path. Otherwise locate the active Conda installation
+# through CONDA_EXE, conda, or mamba and find the conventional RR environment.
+if [[ -n "${RR_ENV_PREFIX:-}" ]]; then
+    rr_prefix="${RR_ENV_PREFIX}"
+else
+    conda_root=""
+    if [[ -n "${CONDA_EXE:-}" ]]; then
+        conda_root="$(cd "$(dirname "${CONDA_EXE}")/.." && pwd)"
+    elif command -v conda >/dev/null 2>&1; then
+        conda_root="$(conda info --base)"
+    elif command -v mamba >/dev/null 2>&1; then
+        conda_root="$(mamba info --base)"
+    fi
 
-# OSX ARM64- uncomment below
-#declare -a StringArray=("/Users/m/miniconda3_arm64/envs/rr_python${py_version}/lib/python${py_version}/site-packages/antimony" "/Users/m/miniconda3_arm64/envs/rr_python${py_version}/lib/python${py_version}/site-packages/roadrunner")
-#config_yaml=conda_build_config_arm64.yaml
+    if [[ -z "${conda_root}" ]]; then
+        echo "ERROR: Cannot locate Conda. Set RR_ENV_PREFIX to the RR environment path." >&2
+        exit 1
+    fi
 
-#linux
-declare -a StringArray=("/home/m/miniconda3/envs/rr_python${py_version}/lib/python${py_version}/site-packages/antimony" "/home/m/miniconda3/envs/rr_python${py_version}/lib/python${py_version}/site-packages/roadrunner")
+    if [[ -d "${conda_root}/envs/rr_${py_version}/lib/python${py_version}/site-packages" ]]; then
+        rr_prefix="${conda_root}/envs/rr_${py_version}"
+    elif [[ -d "${conda_root}/envs/rr_python${py_version}/lib/python${py_version}/site-packages" ]]; then
+        rr_prefix="${conda_root}/envs/rr_python${py_version}"
+    else
+        echo "ERROR: Could not find rr_${py_version} or rr_python${py_version} under ${conda_root}/envs." >&2
+        echo "       Set RR_ENV_PREFIX to the environment containing libroadrunner and antimony." >&2
+        exit 1
+    fi
+fi
 
-
-# Read the array values with space
-for val in "${StringArray[@]}"; do
-  cp -r $val ${SP_DIR}
+source_site_packages="${rr_prefix}/lib/python${py_version}/site-packages"
+for package in antimony roadrunner; do
+    if [[ ! -d "${source_site_packages}/${package}" ]]; then
+        echo "ERROR: Missing ${source_site_packages}/${package}" >&2
+        exit 1
+    fi
+    cp -a "${source_site_packages}/${package}" "${SP_DIR}/"
 done
 
-#cp -R /Users/m/tbb/* "${PREFIX}"
-##$PYTHON setup.py install --single-version-externally-managed --record=record.txt
+echo "Copied RoadRunner and Antimony from ${source_site_packages} (${platform})"
