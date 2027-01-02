@@ -75,7 +75,9 @@ foreach ($Version in $PythonVersions) {
         }
         Invoke-Conda run -n $EnvironmentName python -m pip install libroadrunner antimony
         Invoke-Conda run -n $EnvironmentName python -m pip check
-        Invoke-Conda run -n $EnvironmentName python -c 'import roadrunner, antimony; print("RoadRunner and Antimony imports OK")'
+        # Keep single quotes inside the Python expression. On Windows, embedded
+        # double quotes can be stripped while the argument crosses conda run.
+        Invoke-Conda run -n $EnvironmentName python -c "import roadrunner, antimony; print('RoadRunner and Antimony imports OK')"
     }
 
     if (-not (Test-Path -LiteralPath $EnvironmentPrefix)) {

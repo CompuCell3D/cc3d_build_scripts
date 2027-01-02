@@ -1,6 +1,6 @@
 # when building as standalone package uncomment line below and set version and build_number to proper values
 {% set version = "0.3.2" %}
-{% set build_number = "0" %}
+{% set build_number = "1" %}
 #{% set numpy_version = "1.24" %} # 1.21 for 3.7 1.24 for other pythn versions
 {% set numpy_version = "2.5" %}
 
